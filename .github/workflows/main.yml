@@ -1,0 +1,30 @@
+name: fetch-hef
+on: workflow_dispatch
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Try versions
+        run: |
+          HASH="5310176848638505fbc28add04ba60c97abe345cdb0ec7e3b8ffaa4b0a8c65dd"
+          for v in 5.1.0 5.1.1 5.2.0 5.3.0 5.5.0; do
+            for name in "Qwen2.5-1.5B-Instruct.hef" "sha256_${HASH}"; do
+              url="https://dev-public.hailo.ai/v${v}/blob/${name}"
+              echo "== $url"
+              if curl -fsSL --retry 2 -o candidate.hef "$url"; then
+                if echo "${HASH}  candidate.hef" | sha256sum -c -; then
+                  cp candidate.hef qwen_hef.bin
+                  echo "FOUND: $url" > origin.txt
+                  exit 0
+                fi
+                echo "hash mismatch, next..."
+              fi
+            done
+          done
+          echo "NOT FOUND anywhere" && exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qwen25-hef
+          path: |
+            qwen_hef.bin
+            origin.txt
